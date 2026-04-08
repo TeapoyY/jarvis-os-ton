@@ -1,0 +1,50 @@
+To test the health endpoint, you can use a tool like Postman or cURL to send a GET request to the `/health` endpoint. You can also write unit tests using a testing framework like Jest or Unittest to verify the behavior of the `HealthMonitor` class.
+
+Some edge cases to consider:
+
+*   What happens when the system is under heavy load and memory usage is high?
+*   What happens when the `process.env.npm_package_version` environment variable is not set?
+*   What happens when the `psutil` library is not installed or fails to retrieve memory usage information?
+
+By considering these edge cases and writing thorough tests, you can ensure that the health endpoint is reliable and accurate. 
+
+For false test cases:
+```typescript
+import { healthMonitor } from './health';
+
+describe('HealthMonitor', () => {
+  it('should return unhealthy status when uptime is negative', () => {
+    // Arrange
+    healthMonitor.startTime = Date.now() + 1000; // Set start time to a future time
+    
+    // Act
+    const healthData = healthMonitor.getHealthData();
+    
+    // Assert
+    expect(healthData.status).toBe('unhealthy');
+  });
+
+  it('should return unhealthy status when memory usage is not available', () => {
+    // Arrange
+    jest.spyOn(process, 'memoryUsage').mockImplementation(() => {
+      throw new Error('Memory usage not available');
+    });
+    
+    // Act
+    const healthData = healthMonitor.getHealthData();
+    
+    // Assert
+    expect(healthData.status).toBe('unhealthy');
+  });
+
+  it('should return unhealthy status when agent count is negative', () => {
+    // Arrange
+    healthMonitor.connectedAgents = -1;
+    
+    // Act
+    const healthData = healthMonitor.getHealthData();
+    
+    // Assert
+    expect(healthData.status).toBe('unhealthy');
+  });
+});
