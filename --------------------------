@@ -1,0 +1,13 @@
+1.  **Error Handling**: The code does not handle potential errors that may occur when retrieving system information or memory usage. Consider adding try-catch blocks to handle these scenarios.
+
+2.  **Type Checking**: The code uses TypeScript, which is excellent for type checking. However, some types are defined as `any`, which defeats the purpose of using TypeScript. Replace `any` types with specific types to ensure better type safety.
+
+3.  **Null and Undefined Checks**: The code does not check for null or undefined values in some places. For example, when accessing `process.env.npm_package_version`, it assumes that it will always be available. Add checks to handle these scenarios.
+
+4.  **Magic Strings**: The code contains some magic strings, such as `'healthy'`, `'rss'`, `'heapTotal'`, etc. Consider defining these as constants to improve code readability and maintainability.
+
+5.  **Code Duplication**: The `setupExpressEndpoint` and `setupFastifyEndpoint` methods are similar. Consider extracting a common method to reduce code duplication.
+
+6.  **Commenting**: While the code has some comments, it's essential to add more comments to explain the purpose of each method and any complex logic.
+
+**Updated Code**
