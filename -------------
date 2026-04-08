@@ -1,0 +1,199 @@
+**File: `src/health.ts`**
+```typescript
+// Define constants for magic strings
+const HEALTHY_STATUS = 'healthy';
+const MEMORY_RSS = 'rss';
+const MEMORY_HEAP_TOTAL = 'heapTotal';
+const MEMORY_HEAP_USED = 'heapUsed';
+const MEMORY_EXTERNAL = 'external';
+
+// Define interface for health data
+interface HealthData {
+  status: string;
+  uptime: number;
+  connectedAgents: number;
+  memory: {
+    rss: string;
+    heapTotal: string;
+    heapUsed: string;
+    external: string;
+  };
+  version: {
+    node: string;
+    platform: string;
+    arch: string;
+    app: string;
+  };
+}
+
+export class HealthMonitor {
+  private startTime: number;
+  private connectedAgents: number = 0;
+
+  constructor() {
+    this.startTime = Date.now();
+  }
+
+  /**
+   * Increment the number of connected agents
+   */
+  incrementAgents(): void {
+    this.connectedAgents++;
+  }
+
+  /**
+   * Decrement the number of connected agents
+   */
+  decrementAgents(): void {
+    this.connectedAgents = Math.max(0, this.connectedAgents - 1);
+  }
+
+  /**
+   * Get the health data
+   */
+  getHealthData(): HealthData {
+    try {
+      const uptime = Math.floor((Date.now() - this.startTime) / 1000);
+      const memoryUsage = process.memoryUsage();
+
+      return {
+        status: HEALTHY_STATUS,
+        uptime,
+        connectedAgents: this.connectedAgents,
+        memory: {
+          rss: this.formatMemory(memoryUsage.rss),
+          heapTotal: this.formatMemory(memoryUsage.heapTotal),
+          heapUsed: this.formatMemory(memoryUsage.heapUsed),
+          external: this.formatMemory(memoryUsage.external),
+        },
+        version: {
+          node: process.version,
+          platform: process.platform,
+          arch: process.arch,
+          app: process.env.npm_package_version || '1.0.0',
+        },
+      };
+    } catch (error) {
+      console.error('Error getting health data:', error);
+      return {
+        status: 'unhealthy',
+        error: error.message,
+      };
+    }
+  }
+
+  /**
+   * Format memory usage in MB
+   * @param memory memory usage in bytes
+   */
+  private formatMemory(memory: number): string {
+    return Math.round(memory / 1024 / 1024) + 'MB';
+  }
+
+  /**
+   * Setup the health endpoint for Express
+   * @param app Express app
+   */
+  setupExpressEndpoint(app: Express.Application): void {
+    this.setupHealthEndpoint(app, (req, res) => {
+      res.status(200).json(this.getHealthData());
+    });
+  }
+
+  /**
+   * Setup the health endpoint for Fastify
+   * @param server Fastify server
+   */
+  setupFastifyEndpoint(server: any): void {
+    this.setupHealthEndpoint(server, async (request, reply) => {
+      return this.getHealthData();
+    });
+  }
+
+  /**
+   * Common method to setup the health endpoint
+   * @param app server or app
+   * @param handler request handler
+   */
+  private setupHealthEndpoint(app: any, handler: (req: any, res: any) => void): void {
+    app.get('/health', handler);
+  }
+}
+
+// Singleton instance
+export const healthMonitor = new HealthMonitor();
+```
+
+**File: `src/server.ts`**
+```typescript
+import { healthMonitor } from './health';
+import express from 'express';
+
+const app = express();
+
+// Setup health endpoint
+healthMonitor.setupExpressEndpoint(app);
+
+// In agent connection handlers:
+function handleAgentConnect() {
+  healthMonitor.incrementAgents();
+}
+
+function handleAgentDisconnect() {
+  healthMonitor.decrementAgents();
+}
+```
+
+**For Python/Flask version:**
+```python
+# File: health.py
+import time
+import psutil
+import os
+from flask import jsonify
+
+class HealthMonitor:
+    def __init__(self):
+        self.start_time = time.time()
+        self.connected_agents = 0
+    
+    def increment_agents(self):
+        self.connected_agents += 1
+    
+    def decrement_agents(self):
+        self.connected_agents = max(0, self.connected_agents - 1)
+    
+    def get_health_data(self):
+        try:
+            uptime = time.time() - self.start_time
+            mem_usage = psutil.virtual_memory().percent
+            
+            return {
+                'status': 'healthy',
+                'uptime': round(uptime, 2),
+                'connected_agents': self.connected_agents,
+                'memory_usage': f'{mem_usage}%',
+                'version': {
+                    'python': os.sys.version,
+                    'platform': os.sys.platform,
+                    'app': '1.0.0'  # Should come from package/version file
+                }
+            }
+        except Exception as e:
+            print(f"Error getting health data: {e}")
+            return {
+                'status': 'unhealthy',
+                'error': str(e)
+            }
+
+# Singleton instance
+health_monitor = HealthMonitor()
+
+# Flask route
+def create_health_endpoint(app):
+    @app.route('/health', methods=['GET'])
+    def health_check():
+        return jsonify(health_monitor.get_health_data()), 200
+```
+
+**Edge Cases and Tests**
