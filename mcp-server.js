@@ -21,9 +21,10 @@ app.use((req,res,next)=>{
 // ─── SSE СОЕДИНЕНИЯ — лимит и очистка ────────────────────────────────────────
 const sseClients = new Set();
 const MAX_SSE_CLIENTS = 10;
+let connectedAgents = 0;
 
 setInterval(() => {
-  console.log(`[MCP] SSE clients: ${sseClients.size}, active calls: ${activeToolCalls}`);
+  console.log(`[MCP] SSE clients: ${sseClients.size}, active calls: ${activeToolCalls}, connected agents: ${connectedAgents}`);
 }, 60000);
 
 
@@ -266,7 +267,8 @@ app.get('/sse', (req, res) => {
   res.write('event: endpoint\ndata: https://209.38.237.240.nip.io/mcp-sse/message\n\n');
 
   sseClients.add(res);
-  console.log(`[MCP] SSE connected (total: ${sseClients.size})`);
+  connectedAgents++;
+  console.log(`[MCP] SSE connected (total: ${sseClients.size}, agents: ${connectedAgents})`);
 
   const keepAlive = setInterval(() => {
     try { res.write(': ping\n\n'); }
@@ -276,7 +278,8 @@ app.get('/sse', (req, res) => {
   req.on('close', () => {
     clearInterval(keepAlive);
     sseClients.delete(res);
-    console.log(`[MCP] SSE disconnected (total: ${sseClients.size})`);
+    if (connectedAgents > 0) connectedAgents--;
+    console.log(`[MCP] SSE disconnected (total: ${sseClients.size}, agents: ${connectedAgents})`);
     res.end();
   });
 });
@@ -294,7 +297,20 @@ app.post('/message', async (req, res) => {
 });
 
 app.get('/health', (req, res) => {
-  res.json({ ok:true, version:'2.0.2', active_calls:activeToolCalls, sse_clients:sseClients.size, mutex:mutex.status()||'none', uptime:Math.round(process.uptime()) });
+  const mem = process.memoryUsage();
+  res.json({
+    ok: true,
+    status: 'healthy',
+    version: '2.0.2',
+    uptime_seconds: Math.round(process.uptime()),
+    connected_agents: connectedAgents,
+    memory_usage_bytes: {
+      rss_bytes: mem.rss,
+      heap_total_bytes: mem.heapTotal,
+      heap_used_bytes: mem.heapUsed,
+      external_bytes: mem.external
+    }
+  });
 });
 
 app.get('/.well-known/oauth-authorization-server', (req,res) => {
