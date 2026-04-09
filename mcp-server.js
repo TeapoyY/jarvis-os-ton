@@ -294,7 +294,23 @@ app.post('/message', async (req, res) => {
 });
 
 app.get('/health', (req, res) => {
-  res.json({ ok:true, version:'2.0.2', active_calls:activeToolCalls, sse_clients:sseClients.size, mutex:mutex.status()||'none', uptime:Math.round(process.uptime()) });
+  const mem = process.memoryUsage();
+  res.json({
+    ok: true,
+    status: 'healthy',
+    version: '2.0.2',
+    uptime_sec: Math.round(process.uptime()),
+    agents_connected: sseClients.size,
+    memory_bytes: {
+      rss: mem.rss,
+      heap_total: mem.heapTotal,
+      heap_used: mem.heapUsed,
+      external: mem.external,
+    },
+    active_calls: activeToolCalls,
+    sse_clients: sseClients.size,
+    mutex: mutex.status() || 'none',
+  });
 });
 
 app.get('/.well-known/oauth-authorization-server', (req,res) => {
